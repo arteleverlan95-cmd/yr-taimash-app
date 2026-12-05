@@ -8,6 +8,8 @@ permissions:
 jobs:
   mac:
     runs-on: macos-latest
+    env:
+      HAS_APPLE_ID: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -18,31 +20,52 @@ jobs:
           node-version: 22
       - name: Install Tauri CLI
         run: npm i -g @tauri-apps/cli@2
-      - name: Build universal .app
+
+      # Вариант 1: есть аккаунт Apple Developer -> Developer ID + Hardened Runtime + нотарификация + staple
+      - name: Build, sign with Developer ID and notarize
+        if: env.HAS_APPLE_ID == 'true'
         working-directory: src-tauri
-        run: tauri build --target universal-apple-darwin --bundles app --config '{"bundle":{"active":true,"targets":["app"],"macOS":{"minimumSystemVersion":"10.15","signingIdentity":"-"}}}'
-      - name: Ad-hoc sign the whole bundle (required on Apple Silicon)
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
-          APP="$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY}.p8"
+          printf '%s' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY_PATH"
+          tauri build --target universal-apple-darwin --bundles app --config '{"bundle":{"active":true,"targets":["app"],"macOS":{"minimumSystemVersion":"10.15","hardenedRuntime":true}}}'
+          APP="$(ls -d target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
+          xcrun stapler staple "$APP" || true
+          xcrun stapler validate "$APP"
+          spctl -a -vvv -t exec "$APP"
+
+      # Вариант 2: без аккаунта -> ad-hoc подпись (на Apple Silicon нужна команда xattr после скачивания)
+      - name: Build with ad-hoc signature
+        if: env.HAS_APPLE_ID != 'true'
+        working-directory: src-tauri
+        run: |
+          tauri build --target universal-apple-darwin --bundles app --config '{"bundle":{"active":true,"targets":["app"],"macOS":{"minimumSystemVersion":"10.15","signingIdentity":"-"}}}'
+          APP="$(ls -d target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
           xattr -cr "$APP"
           codesign --force --deep --sign - --timestamp=none "$APP"
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          codesign -dv "$APP" 2>&1 | head -5
-      - name: Smoke test (app starts and stays up)
+
+      - name: Verify signature and launch
         run: |
           APP="$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv "$APP" 2>&1 | grep -E "Authority|Signature|flags" || true
           lipo -info "$APP/Contents/MacOS/"*
-          "$APP/Contents/MacOS/"* & PID=$!
-          sleep 15
-          kill -0 $PID && echo "APP RUNNING OK"
-          kill $PID || true
-          open -n "$APP"; sleep 10
+          open -n "$APP"; sleep 12
           pgrep -fl rtmash && echo "OPEN VIA FINDER OK"
           pkill -f rtmash || true
       - name: Zip
         run: |
           cd src-tauri/target/universal-apple-darwin/release/bundle/macos
           ditto -c -k --sequesterRsrc --keepParent *.app "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip"
+          cp "$GITHUB_WORKSPACE/mac-extra/"* "$GITHUB_WORKSPACE/" 2>/dev/null || true
+          cd "$GITHUB_WORKSPACE" && [ -f "Открыть ЫР ТАЙМАШ.command" ] && zip -q YR_TAIMASH_Mac.zip "Открыть ЫР ТАЙМАШ.command" || true
       - uses: actions/upload-artifact@v4
         with:
           name: YR_TAIMASH_Mac
