@@ -1,0 +1,37 @@
+name: Build macOS app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Tauri CLI
+        run: npm i -g @tauri-apps/cli@2
+      - name: Build universal .app
+        working-directory: src-tauri
+        run: tauri build --target universal-apple-darwin --bundles app --config '{"bundle":{"active":true,"targets":["app"],"macOS":{"minimumSystemVersion":"10.15"}}}'
+      - name: Smoke test (app starts and stays up)
+        run: |
+          APP="$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
+          lipo -info "$APP/Contents/MacOS/"*
+          "$APP/Contents/MacOS/"* & PID=$!
+          sleep 15
+          kill -0 $PID && echo "APP RUNNING OK"
+          kill $PID || true
+      - name: Zip
+        run: |
+          cd src-tauri/target/universal-apple-darwin/release/bundle/macos
+          ditto -c -k --sequesterRsrc --keepParent *.app "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YR_TAIMASH_Mac
+          path: YR_TAIMASH_Mac.zip
