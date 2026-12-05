@@ -60,12 +60,23 @@ jobs:
           open -n "$APP"; sleep 12
           pgrep -fl rtmash && echo "OPEN VIA FINDER OK"
           pkill -f rtmash || true
+      - name: Test the .command installer on a quarantined copy
+        run: |
+          rm -rf /tmp/qt && mkdir /tmp/qt && cd /tmp/qt
+          cp -R "$(ls -d $GITHUB_WORKSPACE/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)" .
+          cp "$GITHUB_WORKSPACE/mac-extra/"*.command . && chmod +x *.command
+          xattr -w com.apple.quarantine "0083;00000000;Safari;" "ЫР ТАЙМАШ.app"
+          ./*.command < /dev/null || true
+          sleep 8
+          ls -d "/Applications/ЫР ТАЙМАШ.app" && (xattr -l "/Applications/ЫР ТАЙМАШ.app" | grep -q quarantine && echo "QUARANTINE STILL SET" || echo "QUARANTINE REMOVED OK")
+          pgrep -fl rtmash && echo "COMMAND INSTALL LAUNCH OK"
+          pkill -f rtmash || true
       - name: Zip
         run: |
           cd src-tauri/target/universal-apple-darwin/release/bundle/macos
           ditto -c -k --sequesterRsrc --keepParent *.app "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip"
-          cp "$GITHUB_WORKSPACE/mac-extra/"* "$GITHUB_WORKSPACE/" 2>/dev/null || true
-          cd "$GITHUB_WORKSPACE" && [ -f "Открыть ЫР ТАЙМАШ.command" ] && zip -q YR_TAIMASH_Mac.zip "Открыть ЫР ТАЙМАШ.command" || true
+          cd "$GITHUB_WORKSPACE/mac-extra" && chmod +x *.command && zip -q -X "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip" *.command
+          unzip -l "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip" | tail -4
       - uses: actions/upload-artifact@v4
         with:
           name: YR_TAIMASH_Mac
