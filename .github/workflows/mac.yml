@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+permissions:
+  contents: write
 jobs:
   mac:
     runs-on: macos-latest
@@ -35,3 +37,9 @@ jobs:
         with:
           name: YR_TAIMASH_Mac
           path: YR_TAIMASH_Mac.zip
+      - name: Publish zip to mac-build branch
+        run: |
+          mkdir /tmp/out && cp YR_TAIMASH_Mac.zip /tmp/out/
+          cd /tmp/out && git init -q -b mac-build && git add YR_TAIMASH_Mac.zip
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Mac build ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" mac-build
