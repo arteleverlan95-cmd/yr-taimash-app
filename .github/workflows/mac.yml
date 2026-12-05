@@ -78,13 +78,22 @@ jobs:
           cp mac-extra/*.command /tmp/pkg/ && chmod +x /tmp/pkg/*.command
           ditto -c -k --sequesterRsrc /tmp/pkg "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip"
           rm -rf /tmp/chk && mkdir /tmp/chk && ditto -x -k "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip" /tmp/chk && ls -la /tmp/chk
+      - name: DMG
+        run: |
+          rm -rf /tmp/dmg && mkdir /tmp/dmg
+          cp -R /tmp/pkg/* /tmp/dmg/ && ln -s /Applications "/tmp/dmg/Программы"
+          hdiutil create -volname "ЫР ТАЙМАШ" -srcfolder /tmp/dmg -fs HFS+ -format UDZO -ov "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.dmg"
+          hdiutil verify "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.dmg"
+          if [ "$HAS_APPLE_ID" = "true" ]; then codesign --sign "${{ secrets.APPLE_SIGNING_IDENTITY }}" --timestamp "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.dmg"; fi
       - uses: actions/upload-artifact@v4
         with:
           name: YR_TAIMASH_Mac
-          path: YR_TAIMASH_Mac.zip
+          path: |
+            YR_TAIMASH_Mac.zip
+            YR_TAIMASH_Mac.dmg
       - name: Publish zip to mac-build branch
         run: |
-          mkdir /tmp/out && cp YR_TAIMASH_Mac.zip /tmp/out/
-          cd /tmp/out && git init -q -b mac-build && git add YR_TAIMASH_Mac.zip
+          mkdir /tmp/out && cp YR_TAIMASH_Mac.zip YR_TAIMASH_Mac.dmg /tmp/out/
+          cd /tmp/out && git init -q -b mac-build && git add YR_TAIMASH_Mac.zip YR_TAIMASH_Mac.dmg
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Mac build ${GITHUB_SHA}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" mac-build
