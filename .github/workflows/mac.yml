@@ -20,7 +20,14 @@ jobs:
         run: npm i -g @tauri-apps/cli@2
       - name: Build universal .app
         working-directory: src-tauri
-        run: tauri build --target universal-apple-darwin --bundles app --config '{"bundle":{"active":true,"targets":["app"],"macOS":{"minimumSystemVersion":"10.15"}}}'
+        run: tauri build --target universal-apple-darwin --bundles app --config '{"bundle":{"active":true,"targets":["app"],"macOS":{"minimumSystemVersion":"10.15","signingIdentity":"-"}}}'
+      - name: Ad-hoc sign the whole bundle (required on Apple Silicon)
+        run: |
+          APP="$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
+          xattr -cr "$APP"
+          codesign --force --deep --sign - --timestamp=none "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          codesign -dv "$APP" 2>&1 | head -5
       - name: Smoke test (app starts and stays up)
         run: |
           APP="$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
@@ -29,6 +36,9 @@ jobs:
           sleep 15
           kill -0 $PID && echo "APP RUNNING OK"
           kill $PID || true
+          open -n "$APP"; sleep 10
+          pgrep -fl rtmash && echo "OPEN VIA FINDER OK"
+          pkill -f rtmash || true
       - name: Zip
         run: |
           cd src-tauri/target/universal-apple-darwin/release/bundle/macos
