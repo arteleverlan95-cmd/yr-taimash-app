@@ -73,10 +73,11 @@ jobs:
           pkill -f rtmash || true
       - name: Zip
         run: |
-          cd src-tauri/target/universal-apple-darwin/release/bundle/macos
-          ditto -c -k --sequesterRsrc --keepParent *.app "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip"
-          cd "$GITHUB_WORKSPACE/mac-extra" && chmod +x *.command && zip -q -X "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip" *.command
-          unzip -l "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip" | tail -4
+          mkdir -p /tmp/pkg
+          cp -R "$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)" /tmp/pkg/
+          cp mac-extra/*.command /tmp/pkg/ && chmod +x /tmp/pkg/*.command
+          ditto -c -k --sequesterRsrc /tmp/pkg "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip"
+          rm -rf /tmp/chk && mkdir /tmp/chk && ditto -x -k "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip" /tmp/chk && ls -la /tmp/chk
       - uses: actions/upload-artifact@v4
         with:
           name: YR_TAIMASH_Mac
