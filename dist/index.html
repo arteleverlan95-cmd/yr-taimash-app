@@ -51,7 +51,6 @@ html,body{width:100%;height:100%;overflow:hidden;background:#050818;font-family:
  filter:drop-shadow(0 6px 0 #a2350a) drop-shadow(0 12px 18px rgba(0,0,0,.5))}
 #menu .logo{position:absolute;left:0;right:0;top:118px;font-size:150px;flex-direction:column;gap:4px;animation:pulse 3s ease-in-out infinite}
 #menu .logo svg{width:200px;height:200px}
-#menu .sub{position:absolute;left:0;right:0;top:300px;text-align:center;font:400 96px/1 "Russo One";color:#fff;text-shadow:0 6px 0 #c3166b,0 12px 0 #3a1a7a,0 18px 30px rgba(0,0,0,.5)}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
 /* crews */
 .crew{position:absolute;bottom:40px;width:520px;height:560px}
@@ -195,6 +194,30 @@ button:focus-visible{outline:5px solid var(--y);outline-offset:4px}
 .toast{position:absolute;left:50%;top:590px;transform:translateX(-50%);background:#fff;color:#2a0f6e;padding:20px 40px;border-radius:30px;font:800 30px Rubik;box-shadow:0 10px 30px rgba(0,0,0,.4);opacity:0;transition:opacity .3s;pointer-events:none;z-index:30;white-space:nowrap}
 .toast.on{opacity:1}
 .confirm .panel{width:860px;text-align:center}
+/* caption under the logo (one shared setting) */
+.cap{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;text-align:center;font:800 60px/1.12 Rubik,Arial,sans-serif;letter-spacing:.04em;color:#fff;white-space:nowrap;pointer-events:none;
+ text-shadow:0 4px 0 #c3166b,0 8px 0 #3a1a7a,0 12px 24px rgba(0,0,0,.55);overflow:hidden;overflow-wrap:anywhere}
+.cap.off{display:none}
+.cap.wrap{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+#capM{top:482px;width:860px;max-height:112px;padding-top:6px}
+#capG{top:586px;width:1100px;max-height:104px;text-shadow:0 3px 0 #c3166b,0 6px 0 #3a1a7a,0 10px 20px rgba(0,0,0,.55)}
+#capM:not(.wrap),#capG:not(.wrap){height:auto}
+/* admin access */
+.admbar{display:flex;align-items:center;gap:14px;background:#f1eaff;border:3px solid #cbb8ff;border-radius:22px;padding:10px 18px;margin-bottom:16px}
+.admbar b{font:900 22px Rubik;color:#5a2fd6;white-space:nowrap}
+.admbar #admCur{flex:1;font:600 18px Rubik;color:#6a55a8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.admbar .pbtn{height:48px;font-size:18px;background:#2a0f6e;box-shadow:0 4px 0 #120638}
+.adm{z-index:22}
+.adm .panel{width:900px;text-align:center}
+.adm .fld{text-align:left;margin-bottom:14px}
+.adm .fld input{width:100%;height:60px;border-radius:18px;border:4px solid #cbb8ff;padding:0 18px;font:700 26px Rubik;color:#2a0f6e;background:#fff}
+.adm .fld input:focus{outline:none;border-color:#7a4be8}
+.adm .hint{font:500 17px Rubik;color:#6a55a8;margin-top:6px}
+.adm .msg{font:800 20px Rubik;color:#d11;min-height:28px;margin:4px 0 12px}
+.adm .msg.ok{color:#1a8a3c}
+.adm .pw2{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:end;border-top:3px dashed #e1d6ff;padding-top:16px;margin-top:6px;text-align:left}
+.adm .pw2 .fld{margin:0}
+.adm .pw2 .pbtn{height:60px;background:#2a0f6e;box-shadow:0 5px 0 #120638}
 .confirm p{font:700 32px Rubik;margin-bottom:28px}
 .nokeys .keys{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -243,6 +266,7 @@ button:focus-visible{outline:5px solid var(--y);outline-offset:4px}
   <div class="tree l" id="treeL"></div><div class="tree r" id="treeR"></div>
   <div class="corner"><button class="ico" data-act="fs" title="Полный экран (F)" aria-label="Полный экран"><svg viewBox="0 0 40 40"><path d="M6 15V6h9M25 6h9v9M34 25v9h-9M15 34H6v-9"/></svg></button></div>
   <div class="logo"><svg><use href="#tunduk"/></svg><b>ЫР ТАЙМАШ</b></div>
+  <div class="cap off" id="capM"></div>
   <div class="tag l" id="tagL">КОМАНДА 1</div><div class="tag r" id="tagR">КОМАНДА 2</div>
   <div class="btns">
    <button class="big" id="playBtn">ИГРАТЬ</button>
@@ -274,6 +298,7 @@ button:focus-visible{outline:5px solid var(--y);outline-offset:4px}
   <div class="side s1">
    <button class="go g1" id="go1" data-act="start" data-t="0" title="Старт команды 1 (1)">СТАРТ<small id="gn1">КОМАНДА 1</small></button>
   </div>
+  <div class="cap off" id="capG"></div>
   <button class="stopb" data-act="stopAll" title="Стоп (Пробел)">СТОП</button>
   <div class="side s2">
    <button class="go g2" id="go2" data-act="start" data-t="1" title="Старт команды 2 (2)">СТАРТ<small id="gn2">КОМАНДА 2</small></button>
@@ -312,6 +337,7 @@ button:focus-visible{outline:5px solid var(--y);outline-offset:4px}
      <label class="chk"><input type="checkbox" id="hk"> Показывать подсказки клавиш</label>
     </div>
    </div>
+   <div class="admbar"><b>ПОДПИСЬ ПОД ЛОГОТИПОМ</b><span id="admCur">не задана</span><button class="pbtn" data-act="admin">🔒 АДМИНИСТРАТИВНОЕ УПРАВЛЕНИЕ</button></div>
    <div class="pbtns">
     <button data-act="ask" data-what="score">Сбросить счёт</button>
     <button class="red" data-act="ask" data-what="game">Новая игра</button>
@@ -326,6 +352,24 @@ button:focus-visible{outline:5px solid var(--y);outline-offset:4px}
    <div class="pbtns"><button data-act="cfNo">Отмена</button><button class="red" data-act="cfYes">Да</button></div></div>
  </div>
 
+ <div class="ov adm" id="admL">
+  <div class="panel"><h2>АДМИНИСТРАТИВНОЕ УПРАВЛЕНИЕ</h2>
+   <div class="fld"><label for="admPw">Пароль администратора</label><input type="password" id="admPw" autocomplete="off" spellcheck="false"></div>
+   <div class="msg" id="admLE"></div>
+   <div class="pbtns"><button data-act="admX">ОТМЕНА</button><button class="grn" data-act="admIn">ВОЙТИ</button></div></div>
+ </div>
+ <div class="ov adm" id="admP">
+  <div class="panel"><h2>ПАНЕЛЬ АДМИНИСТРАТОРА</h2>
+   <div class="fld"><label for="admCap">Подпись под логотипом</label><input type="text" id="admCap" maxlength="80" spellcheck="false" placeholder="Например: НОВОГОДНИЙ КОРПОРАТИВ 2027">
+    <div class="hint">Показывается в главном меню под логотипом и на игровом поле под номером раунда. Пустое поле: подписи нет.</div></div>
+   <div class="pbtns" style="margin-bottom:22px"><button class="red" data-act="admClr">ОЧИСТИТЬ</button><button data-act="admX">ОТМЕНА</button><button class="grn" data-act="admSave">СОХРАНИТЬ</button></div>
+   <div class="pw2">
+    <div class="fld"><label for="admN1">Новый пароль</label><input type="password" id="admN1" autocomplete="new-password"></div>
+    <div class="fld"><label for="admN2">Повторите пароль</label><input type="password" id="admN2" autocomplete="new-password"></div>
+    <button class="pbtn" data-act="admPwSet">ИЗМЕНИТЬ ПАРОЛЬ</button>
+   </div>
+   <div class="msg" id="admPE"></div></div>
+ </div>
  <div class="ov" id="res">
   <div class="wrap">
    <div class="logo"><svg><use href="#tunduk"/></svg><b>ЫР ТАЙМАШ</b></div>
@@ -566,6 +610,69 @@ function cfYes(){if(cfWhat==='score')resetScore();else if(cfWhat==='game')newGam
 
 function fs(){const T=window.__TAURI__;if(T&&T.window){const w=T.window.getCurrentWindow();w.isFullscreen().then(f=>w.setFullscreen(!f)).catch(()=>toast('Полный экран недоступен'));return}try{if(document.fullscreenElement)document.exitFullscreen();else{const p=(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen).call(document.documentElement);p&&p.catch&&p.catch(()=>toast('Полный экран недоступен в этом окне'))}}catch(e){toast('Полный экран недоступен в этом окне')}}
 
+/* ---------- caption under the logo + admin access ---------- */
+/* One shared caption (localStorage 'yt_caption') shown in the menu under the logo and in the game under the round box.
+   Admin password is kept only as a salted SHA-256 hash (localStorage 'yt_admin'). */
+function sha256(str){const b=new TextEncoder().encode(str),K=[],H=[];let n=2,c=0;
+ const fr=x=>(x-Math.floor(x))*4294967296|0;
+ while(c<64){let p=1;for(let d=2;d*d<=n;d++)if(n%d===0){p=0;break}if(p){if(c<8)H[c]=fr(Math.pow(n,1/2));K[c++]=fr(Math.pow(n,1/3))}n++}
+ const l=b.length,L=((l+9+63)>>6)<<6,m=new Uint8Array(L);m.set(b);m[l]=128;const bits=l*8;
+ for(let i=0;i<4;i++)m[L-1-i]=(bits/Math.pow(2,8*i))&255;
+ const W=new Int32Array(64),r=(x,k)=>(x>>>k)|(x<<(32-k));
+ for(let o=0;o<L;o+=64){for(let i=0;i<16;i++)W[i]=m[o+i*4]<<24|m[o+i*4+1]<<16|m[o+i*4+2]<<8|m[o+i*4+3];
+  for(let i=16;i<64;i++){const a=W[i-15],d=W[i-2];W[i]=(r(a,7)^r(a,18)^(a>>>3))+W[i-16]+(r(d,17)^r(d,19)^(d>>>10))+W[i-7]|0}
+  let [a,bb,cc,d,e,f,g,h]=H;
+  for(let i=0;i<64;i++){const t1=h+(r(e,6)^r(e,11)^r(e,25))+((e&f)^(~e&g))+K[i]+W[i]|0,t2=(r(a,2)^r(a,13)^r(a,22))+((a&bb)^(a&cc)^(bb&cc))|0;h=g;g=f;f=e;e=d+t1|0;d=cc;cc=bb;bb=a;a=t1+t2|0}
+  H[0]=H[0]+a|0;H[1]=H[1]+bb|0;H[2]=H[2]+cc|0;H[3]=H[3]+d|0;H[4]=H[4]+e|0;H[5]=H[5]+f|0;H[6]=H[6]+g|0;H[7]=H[7]+h|0}
+ return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('')}
+function pwHash(pw,salt){let h=sha256(salt+':'+pw);for(let i=0;i<20000;i++)h=sha256(h+salt);return h}
+const ADM_KEY='yt_admin',CAP_KEY='yt_caption';
+const ADM0={salt:'6bbe3bf042f3ae64c69f407ccaedb0fd',hash:'3cf566db1f8787c3095f4e031285254f52a22ef0078deb5f3d037a440804d538'};
+function admGet(){try{const o=JSON.parse(localStorage.getItem(ADM_KEY)||'null');if(o&&o.salt&&o.hash)return o}catch(e){}return null}
+if(!admGet()){try{localStorage.setItem(ADM_KEY,JSON.stringify(ADM0))}catch(e){}}
+function capGet(){try{return localStorage.getItem(CAP_KEY)||''}catch(e){return ''}}
+const capCv=document.createElement('canvas').getContext('2d');
+function capFit(el,txt,maxFs,minFs,maxW){
+ el.textContent=txt;el.classList.toggle('off',!txt);el.classList.remove('wrap');
+ if(!txt){el.removeAttribute('style');return}
+ capCv.font=`800 ${maxFs}px Rubik, Arial, sans-serif`;
+ const w=capCv.measureText(txt).width+txt.length*maxFs*.04;
+ let fs=Math.min(maxFs,Math.floor(maxFs*maxW/Math.max(1,w)));
+ if(fs<minFs){fs=minFs;el.classList.add('wrap')}
+ el.style.fontSize=fs+'px';
+}
+function capRender(){const t=capGet().trim();capFit($('capM'),t,64,30,860);capFit($('capG'),t,54,26,1100);
+ const s=$('admCur');if(s)s.textContent=t?`«${t}»`:'не задана'}
+capRender();document.fonts&&document.fonts.ready.then(capRender);
+addEventListener('storage',e=>{if(e.key===CAP_KEY)capRender()});
+let admTry=0,admLock=0;
+function admMsg(id,t,ok){const e=$(id);e.textContent=t||'';e.classList.toggle('ok',!!ok)}
+function openAdm(){$('admPw').value='';admMsg('admLE','');$('admL').classList.add('on');setTimeout(()=>$('admPw').focus(),50)}
+function closeAdm(){$('admL').classList.remove('on');$('admP').classList.remove('on');$('admPw').value='';$('admN1').value='';$('admN2').value=''}
+function admLogin(){
+ const now=Date.now();if(now<admLock){admMsg('admLE',`Слишком много попыток. Подождите ${Math.ceil((admLock-now)/1000)} с`);return}
+ const pw=$('admPw').value;if(!pw){admMsg('admLE','Введите пароль');return}
+ admMsg('admLE','Проверка…',true);
+ setTimeout(()=>{const a=admGet()||ADM0;$('admPw').value='';
+  if(pwHash(pw,a.salt)===a.hash){admTry=0;$('admL').classList.remove('on');$('admCap').value=capGet();admMsg('admPE','');$('admN1').value='';$('admN2').value='';$('admP').classList.add('on');setTimeout(()=>$('admCap').focus(),50)}
+  else{admTry++;if(admTry>=5){admTry=0;admLock=Date.now()+30000;admMsg('admLE','Неверный пароль. Вход заблокирован на 30 с')}else admMsg('admLE','Неверный пароль');$('admPw').focus()}},30);
+}
+function admSave(){const t=$('admCap').value.replace(/\s+/g,' ').trim();try{t?localStorage.setItem(CAP_KEY,t):localStorage.removeItem(CAP_KEY)}catch(e){}capRender();closeAdm();toast(t?'Подпись сохранена':'Подпись удалена')}
+function admClear(){$('admCap').value='';$('admCap').focus()}
+function admPwSet(){const a=$('admN1').value,b=$('admN2').value;
+ if(a.length<4){admMsg('admPE','Новый пароль: не короче 4 символов');return}
+ if(a!==b){admMsg('admPE','Пароли не совпадают');return}
+ admMsg('admPE','Сохранение…',true);
+ setTimeout(()=>{const salt=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+  try{localStorage.setItem(ADM_KEY,JSON.stringify({salt,hash:pwHash(a,salt)}))}catch(e){}
+  $('admN1').value='';$('admN2').value='';admMsg('admPE','Пароль изменён',true)},30);
+}
+function admKey(e){
+ if($('admL').classList.contains('on')){if(e.key==='Escape')closeAdm();else if(e.key==='Enter'){e.preventDefault();admLogin()}return true}
+ if($('admP').classList.contains('on')){if(e.key==='Escape')closeAdm();else if(e.key==='Enter'&&e.target.id==='admCap'){e.preventDefault();admSave()}else if(e.key==='Enter'&&(e.target.id==='admN1'||e.target.id==='admN2')){e.preventDefault();admPwSet()}return true}
+ return false;
+}
+
 /* ---------- events ---------- */
 $('playBtn').onclick=()=>{ensureAC();show('game');render()};
 $('prev').onclick=()=>setRound(S.round-1);
@@ -576,10 +683,12 @@ stage.addEventListener('click',e=>{
   settings:openSet,close:closeSet,fs,menu:()=>{stopAll();closeRes();show('menu')},pv:()=>preview(t,+b.dataset.r),
   ask:()=>ask(b.dataset.what),bgpv:bgPreview,bgdel:()=>{if(!bgItem)return;if(pvKey==='bg')stopPreview();bgHardStop();URL.revokeObjectURL(bgItem.url);bgItem=null;bg.removeAttribute('src');dbDel('__bgm');renderBg();toast('Фоновая музыка удалена')},
   bgtog:()=>{S.bgOn=!S.bgOn;save();renderBg();bgSync()},cfNo:()=>$('confirm').classList.remove('on'),cfYes,
-  newgame:()=>{closeRes();newGame();show('game')},back:closeRes};
+  newgame:()=>{closeRes();newGame();show('game')},back:closeRes,
+  admin:openAdm,admIn:admLogin,admX:closeAdm,admSave,admClr:admClear,admPwSet};
  F[a]&&F[a]();
 });
 document.addEventListener('keydown',e=>{
+ if(admKey(e))return;
  if(e.target.tagName==='INPUT'&&e.target.type==='text'){if(e.key==='Enter'||e.key==='Escape')closeSet();return}
  if(e.target.tagName==='SELECT')return;
  const k=e.code,inGame=$('game').classList.contains('on');
