@@ -425,7 +425,9 @@ $('treeL').innerHTML=tree();$('treeR').innerHTML=tree();
 const S={names:['КОМАНДА 1','КОМАНДА 2'],scores:[0,0],round:0,vol:80,bgVol:40,bgOn:true,lim:0,excl:false,hk:true,
  times:[[0,0],[0,0],[0,0],[0,0],[0,0]],assign:[[null,null,null,null,null],[null,null,null,null,null]]};
 try{const o=JSON.parse(localStorage.getItem('yt_state')||'null');if(o)Object.assign(S,o)}catch(e){}
-function save(){try{localStorage.setItem('yt_state',JSON.stringify(S))}catch(e){}}
+/* stopwatches always start from zero on every launch; their values are never stored between launches */
+S.times=[[0,0],[0,0],[0,0],[0,0],[0,0]];
+function save(){try{localStorage.setItem('yt_state',JSON.stringify(S,(k,v)=>k==='times'?undefined:v))}catch(e){}}
 const lib=new Map(); // id -> {id,name,size,url}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clean=n=>n.replace(/\.[^.]+$/,'');
