@@ -7,7 +7,7 @@ import WebKit
 /// Окно не «пищит» на клавиши, которые игра обрабатывает сама (1, 2, Z, M, Q, P …).
 final class GameWindow: NSWindow {
     override func noResponder(for eventSelector: Selector) {
-        if eventSelector == #selector(NSResponder.keyDown(_:)) { return }
+        if eventSelector == #selector(NSResponder.keyDown(with:)) { return }
         super.noResponder(for: eventSelector)
     }
 }
