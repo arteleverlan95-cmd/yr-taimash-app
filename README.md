@@ -4,7 +4,8 @@
 - `src-tauri/` — оболочка Tauri 2 (окно, полноэкранный режим, иконка)
 - `installer/rtmash.nsi` — установщик Windows (NSIS)
 - `mac-extra/` — «Открыть ЫР ТАЙМАШ.command»: установка на Mac без нотарификации
-- `.github/workflows/mac.yml` — сборка .app/.zip/.dmg для Mac (Apple Silicon + Intel)
+- `.github/workflows/mac.yml` — сборка и автотест macOS: `YR_TAIMASH_macOS_AppleSilicon.dmg`, `_Intel.dmg`, `_Universal.dmg`
+- `docs/MACOS.md` — всё про Mac-версию: варианты, где хранятся данные, как выпустить обновление
 
 ## Подпись и нотарификация Apple
 Добавьте секреты репозитория: `APPLE_CERTIFICATE` (p12 в base64), `APPLE_CERTIFICATE_PASSWORD`,

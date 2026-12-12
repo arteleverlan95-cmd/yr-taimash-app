@@ -1,0 +1,21 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "category": "public.app-category.music-games",
+    "shortDescription": "ЫР ТАЙМАШ — музыкальная битва",
+    "longDescription": "ЫР ТАЙМАШ — музыкальная игра-конкурс для двух команд: песни, таймеры, счёт и раунды. Работает без интернета.",
+    "copyright": "ЫР ТАЙМАШ",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    }
+  }
+}

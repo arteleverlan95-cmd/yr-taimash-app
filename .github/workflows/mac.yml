@@ -2,28 +2,44 @@ name: Build macOS app
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, macos]
 permissions:
   contents: write
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  HAS_APPLE_ID: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_API_KEY != '' }}
+
 jobs:
-  mac:
-    runs-on: macos-15-intel
-    env:
-      HAS_APPLE_ID: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_API_KEY != '' }}
+  build:
+    name: Сборка (Apple Silicon, Intel, Universal)
+    runs-on: macos-15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Tauri CLI
+      - name: Tauri CLI
         run: npm i -g @tauri-apps/cli@2
 
-      # Вариант 1: есть аккаунт Apple Developer -> Developer ID + Hardened Runtime + нотарификация + staple
-      - name: Build, sign with Developer ID and notarize
+      - name: Import Apple certificate (если есть аккаунт Apple Developer)
         if: env.HAS_APPLE_ID == 'true'
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/AuthKey_${APPLE_API_KEY}.p8" >> "$GITHUB_ENV"
+          printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/AuthKey_${APPLE_API_KEY}.p8"
+
+      - name: Build .app (universal, then arm64 and x86_64 from the same cache)
         working-directory: src-tauri
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -31,69 +47,141 @@ jobs:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
-          export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY}.p8"
-          printf '%s' "$APPLE_API_KEY_P8" > "$APPLE_API_KEY_PATH"
-          tauri build --target universal-apple-darwin --bundles app --config '{"bundle":{"active":true,"targets":["app"],"macOS":{"minimumSystemVersion":"10.15","hardenedRuntime":true}}}'
-          APP="$(ls -d target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
-          xcrun stapler staple "$APP" || true
-          xcrun stapler validate "$APP"
-          spctl -a -vvv -t exec "$APP"
+          set -euo pipefail
+          if [ "$HAS_APPLE_ID" != "true" ]; then unset APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_API_ISSUER APPLE_API_KEY; fi
+          mkdir -p "$RUNNER_TEMP/apps"
+          for T in universal-apple-darwin aarch64-apple-darwin x86_64-apple-darwin; do
+            tauri build --target "$T" --bundles app --features selftest
+            ditto "target/$T/release/bundle/macos/ЫР ТАЙМАШ.app" "$RUNNER_TEMP/apps/$T/ЫР ТАЙМАШ.app"
+          done
 
-      # Вариант 2: без аккаунта -> ad-hoc подпись (на Apple Silicon нужна команда xattr после скачивания)
-      - name: Build with ad-hoc signature
-        if: env.HAS_APPLE_ID != 'true'
-        working-directory: src-tauri
+      - name: Check bundles
         run: |
-          tauri build --target universal-apple-darwin --bundles app --config '{"bundle":{"active":true,"targets":["app"],"macOS":{"minimumSystemVersion":"10.15","signingIdentity":"-"}}}'
-          APP="$(ls -d target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
-          xattr -cr "$APP"
-          codesign --force --deep --sign - --timestamp=none "$APP"
+          set -euo pipefail
+          for T in universal-apple-darwin aarch64-apple-darwin x86_64-apple-darwin; do
+            APP="$RUNNER_TEMP/apps/$T/ЫР ТАЙМАШ.app"
+            echo "== $T"; lipo -archs "$APP/Contents/MacOS/rtmash"
+            vtool -show-build "$APP/Contents/MacOS/rtmash" | grep -E "minos|platform" | sort -u
+            plutil -p "$APP/Contents/Info.plist" | grep -E "CFBundle(Name|DisplayName|Identifier|ShortVersionString|IconFile)|LSMinimumSystemVersion|LSApplicationCategoryType"
+            ls "$APP/Contents/Resources"
+            codesign --verify --deep --strict --verbose=2 "$APP"
+            codesign -dv "$APP" 2>&1 | grep -E "Signature|Authority|flags|Identifier" || true
+          done
+          test "$(lipo -archs "$RUNNER_TEMP/apps/universal-apple-darwin/ЫР ТАЙМАШ.app/Contents/MacOS/rtmash")" = "x86_64 arm64"
+          test "$(lipo -archs "$RUNNER_TEMP/apps/aarch64-apple-darwin/ЫР ТАЙМАШ.app/Contents/MacOS/rtmash")" = "arm64"
+          test "$(lipo -archs "$RUNNER_TEMP/apps/x86_64-apple-darwin/ЫР ТАЙМАШ.app/Contents/MacOS/rtmash")" = "x86_64"
 
-      - name: Verify signature and launch
+      - name: Make DMG
         run: |
-          APP="$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)"
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          codesign -dv "$APP" 2>&1 | grep -E "Authority|Signature|flags" || true
-          lipo -info "$APP/Contents/MacOS/"*
-          open -n "$APP"; sleep 12
-          pgrep -fl rtmash && echo "OPEN VIA FINDER OK"
-          pkill -f rtmash || true
-      - name: Test the .command installer on a quarantined copy
+          set -euo pipefail
+          mkdir -p out
+          scripts/mac/make_dmg.sh "$RUNNER_TEMP/apps/aarch64-apple-darwin/ЫР ТАЙМАШ.app" out/YR_TAIMASH_macOS_AppleSilicon.dmg
+          scripts/mac/make_dmg.sh "$RUNNER_TEMP/apps/x86_64-apple-darwin/ЫР ТАЙМАШ.app"  out/YR_TAIMASH_macOS_Intel.dmg
+          scripts/mac/make_dmg.sh "$RUNNER_TEMP/apps/universal-apple-darwin/ЫР ТАЙМАШ.app" out/YR_TAIMASH_macOS_Universal.dmg
+          ls -la out
+
+      - name: Sign and notarize DMG (если есть аккаунт Apple Developer)
+        if: env.HAS_APPLE_ID == 'true'
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
         run: |
-          rm -rf /tmp/qt && mkdir /tmp/qt && cd /tmp/qt
-          cp -R "$(ls -d $GITHUB_WORKSPACE/src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)" .
-          cp "$GITHUB_WORKSPACE/mac-extra/"*.command . && chmod +x *.command
-          xattr -w com.apple.quarantine "0083;00000000;Safari;" "ЫР ТАЙМАШ.app"
-          ./*.command < /dev/null || true
-          sleep 8
-          ls -d "/Applications/ЫР ТАЙМАШ.app" && (xattr -l "/Applications/ЫР ТАЙМАШ.app" | grep -q quarantine && echo "QUARANTINE STILL SET" || echo "QUARANTINE REMOVED OK")
-          pgrep -fl rtmash && echo "COMMAND INSTALL LAUNCH OK"
-          pkill -f rtmash || true
-      - name: Zip
-        run: |
-          mkdir -p /tmp/pkg
-          cp -R "$(ls -d src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app | head -1)" /tmp/pkg/
-          cp mac-extra/*.command /tmp/pkg/ && chmod +x /tmp/pkg/*.command
-          ditto -c -k --sequesterRsrc /tmp/pkg "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip"
-          rm -rf /tmp/chk && mkdir /tmp/chk && ditto -x -k "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.zip" /tmp/chk && ls -la /tmp/chk
-      - name: DMG
-        run: |
-          rm -rf /tmp/dmg && mkdir /tmp/dmg
-          cp -R /tmp/pkg/* /tmp/dmg/ && ln -s /Applications "/tmp/dmg/Программы"
-          hdiutil create -volname "ЫР ТАЙМАШ" -srcfolder /tmp/dmg -fs HFS+ -format UDZO -ov "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.dmg"
-          hdiutil verify "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.dmg"
-          if [ "$HAS_APPLE_ID" = "true" ]; then codesign --sign "${{ secrets.APPLE_SIGNING_IDENTITY }}" --timestamp "$GITHUB_WORKSPACE/YR_TAIMASH_Mac.dmg"; fi
+          set -euo pipefail
+          for D in out/*.dmg; do
+            codesign --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$D"
+            xcrun notarytool submit "$D" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait
+            xcrun stapler staple "$D"
+            spctl -a -vvv -t open --context context:primary-signature "$D"
+          done
+
       - uses: actions/upload-artifact@v4
         with:
-          name: YR_TAIMASH_Mac
-          path: |
-            YR_TAIMASH_Mac.zip
-            YR_TAIMASH_Mac.dmg
-      - name: Publish zip to mac-build branch
+          name: YR_TAIMASH_macOS
+          path: out/*.dmg
+
+  test:
+    name: Проверка на ${{ matrix.os }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15            # Sequoia, Apple Silicon: все три образа (Intel через Rosetta 2)
+            dmgs: "AppleSilicon:native Universal:native Intel:rosetta Universal:rosetta"
+            gatekeeper: true
+          - os: macos-14            # Sonoma, Apple Silicon
+            dmgs: "AppleSilicon:native Universal:native"
+          - os: macos-26            # Tahoe, Apple Silicon
+            dmgs: "AppleSilicon:native Universal:native"
+          - os: macos-15-intel      # настоящий Intel Mac
+            dmgs: "Intel:native Universal:native"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: YR_TAIMASH_macOS
+          path: out
+      - name: Rosetta 2
+        if: contains(matrix.dmgs, 'rosetta')
+        run: /usr/bin/pgrep -q oahd || sudo softwareupdate --install-rosetta --agree-to-license
+      - name: Test installed app from each DMG
+        env:
+          REPORT_MD: ${{ github.workspace }}/report/test-report-${{ matrix.os }}.md
+          SHOTS_DIR: ${{ github.workspace }}/report/shots
         run: |
-          mkdir /tmp/out && cp YR_TAIMASH_Mac.zip YR_TAIMASH_Mac.dmg /tmp/out/
-          cd /tmp/out && git init -q -b mac-build && git add YR_TAIMASH_Mac.zip YR_TAIMASH_Mac.dmg
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Mac build ${GITHUB_SHA}"
+          mkdir -p report/shots
+          echo "# Проверка на ${{ matrix.os }}" > "$REPORT_MD"; echo >> "$REPORT_MD"
+          rc=0
+          for item in ${{ matrix.dmgs }}; do
+            v="${item%%:*}"; mode="${item##*:}"
+            label="$v ($( [ "$mode" = rosetta ] && echo 'Rosetta 2 / Intel-режим' || echo "$(uname -m)" ), ${{ matrix.os }})"
+            scripts/mac/test_dmg.sh "out/YR_TAIMASH_macOS_$v.dmg" "$label" "$mode" || rc=1
+          done
+          cat "$REPORT_MD" >> "$GITHUB_STEP_SUMMARY"
+          exit $rc
+      - name: "Gatekeeper — app downloaded from the internet (quarantine)"
+        if: matrix.gatekeeper
+        run: |
+          set -uo pipefail
+          R=report/test-report-${{ matrix.os }}.md
+          echo "## Первый запуск скачанной копии (метка карантина)" >> $R
+          M=$(mktemp -d); hdiutil attach -quiet -nobrowse -readonly -mountpoint "$M" out/YR_TAIMASH_macOS_Universal.dmg
+          Q=$(mktemp -d); ditto "$M/ЫР ТАЙМАШ.app" "$Q/ЫР ТАЙМАШ.app"; cp "$M/Открыть ЫР ТАЙМАШ.command" "$Q/"; hdiutil detach -quiet "$M"
+          xattr -w com.apple.quarantine "0083;$(printf %x $(date +%s));Safari;" "$Q/ЫР ТАЙМАШ.app"
+          echo "- spctl (Gatekeeper) для скачанной копии: \`$(spctl -a -t exec -vv "$Q/ЫР ТАЙМАШ.app" 2>&1 | tr '\n' ' ')\`" >> $R
+          (cd "$Q" && ./"Открыть ЫР ТАЙМАШ.command" < /dev/null >/dev/null 2>&1) ; sleep 10
+          xattr -l "/Applications/ЫР ТАЙМАШ.app" | grep -q quarantine && echo "- ❌ метка карантина осталась" >> $R || echo "- ✅ «Открыть ЫР ТАЙМАШ.command» снял метку карантина и установил игру" >> $R
+          pgrep -x rtmash >/dev/null && echo "- ✅ после этого игра запустилась" >> $R || echo "- ❌ игра не запустилась" >> $R
+          pkill -x rtmash; rm -rf "/Applications/ЫР ТАЙМАШ.app"
+          tail -4 $R >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-${{ matrix.os }}
+          path: report
+
+  publish:
+    name: Публикация в ветку mac-build
+    needs: [build, test]
+    if: always() && needs.build.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Push DMG and test reports to mac-build branch
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/out/shots
+          cp dl/YR_TAIMASH_macOS/*.dmg /tmp/out/
+          { echo "# ЫР ТАЙМАШ для macOS — отчёт о проверке"; echo; echo "Сборка: ${GITHUB_SHA}, проверки: ${{ needs.test.result }}"; echo;
+            for f in dl/report-*/test-report-*.md; do cat "$f"; echo; done; } > /tmp/out/test-report.md
+          cp dl/report-*/shots/*.png /tmp/out/shots/ 2>/dev/null || true
+          cd /tmp/out && (cd /tmp/out && sha256sum *.dmg > SHA256SUMS.txt)
+          git init -q -b mac-build && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "macOS build ${GITHUB_SHA} (tests: ${{ needs.test.result }})"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" mac-build
