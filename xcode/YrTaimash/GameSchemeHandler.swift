@@ -8,6 +8,7 @@
 import Foundation
 import WebKit
 
+@MainActor
 final class GameSchemeHandler: NSObject, WKURLSchemeHandler {
     static let scheme = "tauri"
     static let startURL = URL(string: "tauri://localhost/index.html")!

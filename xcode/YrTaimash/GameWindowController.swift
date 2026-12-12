@@ -12,6 +12,7 @@ final class GameWindow: NSWindow {
     }
 }
 
+@MainActor
 final class GameWindowController: NSWindowController, NSWindowDelegate, WKUIDelegate,
                                   WKNavigationDelegate, WKScriptMessageHandlerWithReply {
     private var webView: WKWebView!
@@ -79,13 +80,12 @@ final class GameWindowController: NSWindowController, NSWindowDelegate, WKUIDele
     func exitFullScreen() { if isFullScreen { window?.toggleFullScreen(nil) } }
 
     func userContentController(_ userContentController: WKUserContentController,
-                               didReceive message: WKScriptMessage,
-                               replyHandler: @escaping (Any?, String?) -> Void) {
+                               didReceive message: WKScriptMessage) async -> (Any?, String?) {
         switch message.body as? String {
-        case "isFullscreen": replyHandler(isFullScreen, nil)
-        case "enterFullscreen": enterFullScreen(); replyHandler(nil, nil)
-        case "exitFullscreen": exitFullScreen(); replyHandler(nil, nil)
-        default: replyHandler(nil, "неизвестная команда")
+        case "isFullscreen": return (isFullScreen, nil)
+        case "enterFullscreen": enterFullScreen(); return (nil, nil)
+        case "exitFullscreen": exitFullScreen(); return (nil, nil)
+        default: return (nil, "неизвестная команда")
         }
     }
 
@@ -103,7 +103,7 @@ final class GameWindowController: NSWindowController, NSWindowDelegate, WKUIDele
             window.toggleFullScreen(nil)
         } else {
             place(window, on: next)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.enterFullScreen() }
+            enterFullScreenSoon()
         }
     }
 
@@ -111,7 +111,14 @@ final class GameWindowController: NSWindowController, NSWindowDelegate, WKUIDele
         guard let screen = pendingScreen, let window else { return }
         pendingScreen = nil
         place(window, on: screen)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { self.enterFullScreen() }
+        enterFullScreenSoon()
+    }
+
+    private func enterFullScreenSoon() {
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            self.enterFullScreen()
+        }
     }
 
     private func place(_ window: NSWindow, on screen: NSScreen) {
@@ -123,7 +130,7 @@ final class GameWindowController: NSWindowController, NSWindowDelegate, WKUIDele
     // MARK: Загрузка песен (кнопки «Загрузить» в настройках)
 
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
-                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+                 initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
         panel.canChooseDirectories = false
@@ -132,24 +139,25 @@ final class GameWindowController: NSWindowController, NSWindowDelegate, WKUIDele
         panel.prompt = "Загрузить"
         let extra = ["mp3", "wav", "ogg", "m4a", "aac", "flac"].compactMap { UTType(filenameExtension: $0) }
         panel.allowedContentTypes = [.audio] + extra
+        let result: NSApplication.ModalResponse
         if let window {
-            panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
+            result = await panel.beginSheetModal(for: window)
         } else {
-            completionHandler(panel.runModal() == .OK ? panel.urls : nil)
+            result = panel.runModal()
         }
+        return result == .OK ? panel.urls : nil
     }
 
     // MARK: Надёжность
 
     /// Игра всегда остаётся внутри приложения; внешние ссылки (если появятся) — в браузер.
-    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
-                 decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    func webView(_ webView: WKWebView,
+                 decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
         if let url = navigationAction.request.url, ["http", "https", "mailto"].contains(url.scheme ?? "") {
             NSWorkspace.shared.open(url)
-            decisionHandler(.cancel)
-        } else {
-            decisionHandler(.allow)
+            return .cancel
         }
+        return .allow
     }
 
     /// Если движок страницы упал — перезагружаем игру (данные сохранены).

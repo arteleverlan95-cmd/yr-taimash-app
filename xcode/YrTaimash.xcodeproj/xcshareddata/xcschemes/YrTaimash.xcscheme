@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "D7EA6F7BFCB6D1C5E56AC738"
+               BlueprintIdentifier = "EFBA2F14F9135573775BE2ED"
                BuildableName = "ЫР ТАЙМАШ.app"
                BlueprintName = "YrTaimash"
                ReferencedContainer = "container:YrTaimash.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "D7EA6F7BFCB6D1C5E56AC738"
+            BlueprintIdentifier = "EFBA2F14F9135573775BE2ED"
             BuildableName = "ЫР ТАЙМАШ.app"
             BlueprintName = "YrTaimash"
             ReferencedContainer = "container:YrTaimash.xcodeproj">
@@ -53,7 +53,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "D7EA6F7BFCB6D1C5E56AC738"
+            BlueprintIdentifier = "EFBA2F14F9135573775BE2ED"
             BuildableName = "ЫР ТАЙМАШ.app"
             BlueprintName = "YrTaimash"
             ReferencedContainer = "container:YrTaimash.xcodeproj">
@@ -70,7 +70,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "D7EA6F7BFCB6D1C5E56AC738"
+            BlueprintIdentifier = "EFBA2F14F9135573775BE2ED"
             BuildableName = "ЫР ТАЙМАШ.app"
             BlueprintName = "YrTaimash"
             ReferencedContainer = "container:YrTaimash.xcodeproj">

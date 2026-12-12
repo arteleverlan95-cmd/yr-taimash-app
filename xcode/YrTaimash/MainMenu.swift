@@ -2,6 +2,7 @@
 
 import Cocoa
 
+@MainActor
 enum MainMenu {
     static let appName = "ЫР ТАЙМАШ"
 

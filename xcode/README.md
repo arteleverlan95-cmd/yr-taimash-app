@@ -55,7 +55,7 @@
 | `GameWindowController.swift` | Окно с игрой (WebKit), полный экран, перенос на другой экран, окно выбора песен |
 | `GameSchemeHandler.swift` | Отдаёт файлы игры из приложения (без интернета) |
 | `MainMenu.swift` | Меню macOS на русском |
-| `AppDelegate.swift`, `main.swift` | Запуск приложения, выход при закрытии окна |
+| `AppDelegate.swift` | Запуск приложения, выход при закрытии окна |
 | `Assets.xcassets/AppIcon` | Иконка: золотой түндүк с нотой, все размеры от 16 до 1024 px |
 
 ## Как обновлять игру
